@@ -20,10 +20,10 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup yq
-        uses: fluxcd/pkg/actions/yq@5e6f942cdd300f4092c0be92c7ef54c72af65476 # main
+        uses: fluxcd/pkg/actions/yq@3a999db026f7c9e0a9c91083bbc071cec61e415c # main
       - name: Setup kubeconform
-        uses: fluxcd/pkg/actions/kubeconform@5e6f942cdd300f4092c0be92c7ef54c72af65476 # main
+        uses: fluxcd/pkg/actions/kubeconform@3a999db026f7c9e0a9c91083bbc071cec61e415c # main
       - name: Setup kustomize
-        uses: fluxcd/pkg/actions/kustomize@5e6f942cdd300f4092c0be92c7ef54c72af65476 # main
+        uses: fluxcd/pkg/actions/kustomize@3a999db026f7c9e0a9c91083bbc071cec61e415c # main
       - name: Validate manifests
         run: ./scripts/validate.sh
