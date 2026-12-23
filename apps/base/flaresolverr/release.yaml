@@ -13,6 +13,17 @@ spec:
         kind: HelmRepository
         name: truecharts
   interval: 50m
+  postRenderers:
+    - kustomize:
+        patches:
+          # TrueCharts pins pods to amd64; remove that so they can run on arm64 nodes.
+          - target:
+              group: apps
+              version: v1
+              kind: Deployment
+            patch: |
+              - op: remove
+                path: /spec/template/spec/nodeSelector
   values:
     persistence:
       config:
@@ -20,6 +31,3 @@ spec:
         type: emptyDir
     podOptions:
       defaultAffinity: false
-      nodeSelector:
-        # The charts default to amd64; empty lets pods run on arm64 nodes too.
-        kubernetes.io/arch: ""
