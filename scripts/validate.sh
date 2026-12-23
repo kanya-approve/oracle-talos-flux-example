@@ -23,6 +23,7 @@
 # - yq v4.34
 # - kustomize v5.3
 # - kubeconform v0.6
+# - helm v3.18
 
 set -o errexit
 set -o pipefail
@@ -63,4 +64,37 @@ find . -type f -name $kustomize_config -print0 | while IFS= read -r -d $'\0' fil
     if [[ ${PIPESTATUS[0]} != 0 ]]; then
       exit 1
     fi
+done
+
+echo "INFO - Validating Helm releases"
+work_dir=$(mktemp -d)
+trap 'rm -rf "$work_dir"' EXIT
+sources="$work_dir/sources.yaml"
+for dir in infrastructure/configs infrastructure/controllers; do
+  kustomize build "$dir" "${kustomize_flags[@]}"
+  echo "---"
+done > "$sources"
+
+for dir in infrastructure/controllers apps/staging apps/talos-cluster; do
+  manifests="$work_dir/manifests.yaml"
+  kustomize build "$dir" "${kustomize_flags[@]}" > "$manifests"
+  for name in $(yq e -N 'select(.kind == "HelmRelease") | .metadata.name' "$manifests"); do
+    echo "INFO - Validating Helm release $name in $dir"
+    release="$work_dir/release.yaml"
+    name="$name" yq e -N 'select(.kind == "HelmRelease" and .metadata.name == strenv(name))' "$manifests" > "$release"
+    chart=$(yq e '.spec.chart.spec.chart' "$release")
+    version=$(yq e '.spec.chart.spec.version // "*"' "$release")
+    url=$(repo=$(yq e '.spec.chart.spec.sourceRef.name' "$release") \
+      yq e -N 'select(.kind == "HelmRepository" and .metadata.name == strenv(repo)) | .spec.url' "$sources")
+    if [[ $url == oci://* ]]; then
+      chart_args=("$url/$chart")
+    else
+      chart_args=("$chart" "--repo" "$url")
+    fi
+    yq e '.spec.values // {}' "$release" > "$work_dir/values.yaml"
+    helm template "$name" "${chart_args[@]}" --version "$version" --kube-version 1.33.0 \
+      --namespace "$(yq e '.metadata.namespace' "$release")" --values "$work_dir/values.yaml" > "$work_dir/chart.yaml"
+    yq e '{"resources": ["chart.yaml"]} + (.spec.postRenderers[0].kustomize // {})' "$release" > "$work_dir/kustomization.yaml"
+    kustomize build "$work_dir" > /dev/null
+  done
 done

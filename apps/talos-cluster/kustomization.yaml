@@ -6,16 +6,15 @@ patches:
 - path: config-values.yaml
   target:
     kind: HelmRelease
-    name: (plex|prowlarr|qbittorrent|radarr|seerr|sonarr)
+    name: (plex|prowlarr|radarr|seerr|sonarr)
 - path: media-values.yaml
   target:
     kind: HelmRelease
-    name: (plex|qbittorrent|radarr|sonarr)
+    name: (plex|radarr|sonarr)
 resources:
 - ../base/flaresolverr
 - ../base/plex
 - ../base/prowlarr
-# - ../base/qbittorrent
 - ../base/radarr
 - ../base/seerr
 - ../base/sonarr

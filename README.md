@@ -39,7 +39,7 @@ curl -s https://fluxcd.io/install.sh | sudo bash
 The Git repository contains the following top directories:
 
 - **apps** dir contains Helm releases with a custom configuration per cluster
-- **infrastructure** dir contains common infrastructure components such as OpenEBS (storage), cert-manager (certificates), capacitor (Flux UI), and the TrueCharts repository
+- **infrastructure** dir contains common infrastructure components such as OpenEBS (storage), Node Feature Discovery (node labels), and the TrueCharts repository
 - **clusters** dir contains the Flux configuration per cluster
 
 ```
@@ -70,7 +70,6 @@ The apps configuration is structured into:
 │   ├── flaresolverr
 │   ├── plex
 │   ├── prowlarr
-│   ├── qbittorrent
 │   ├── radarr
 │   ├── seerr
 │   └── sonarr
@@ -86,16 +85,17 @@ The apps configuration is structured into:
 **apps/base/** keeps app config in `emptyDir` volumes, so it is lost when a pod is replaced. This is fine for staging,
 which runs flaresolverr and prowlarr as a CI test.
 
-**apps/talos-cluster/** runs every app except qbittorrent, and stores data on `openebs-hostpath` volumes:
+**apps/talos-cluster/** runs every app and stores data on `openebs-hostpath` volumes:
 
 - **config-values.yaml** gives each app its own config volume.
-- **media-pvc.yaml** and **media-values.yaml** share one `media` volume between plex, qbittorrent, radarr and sonarr, mounted at `/shared`.
+- **media-pvc.yaml** and **media-values.yaml** share one `media` volume between plex, radarr and sonarr, mounted at `/shared`.
   The volume is a directory on one node, so these apps all run on that node.
 
-To deploy **qbittorrent**, set your VPN provider and credentials under `addons.gluetun.container.env`
-(see [gluetun](https://github.com/qdm12/gluetun)), then uncomment it in **apps/talos-cluster/kustomization.yaml**.
-Its VPN container needs `NET_ADMIN`, which Talos blocks by default, so also add the label
-`pod-security.kubernetes.io/enforce: privileged` to the namespace in **infrastructure/tenants/apps.yaml**.
+The template doesn't include a download client. Add your own to **apps/base/**, and mount `media` in it too.
+
+OpenEBS needs privileged pods in the `storage` namespace. Clusters created with
+[oracle-talos-example](https://github.com/kanya-approve/oracle-talos-example) allow this. On any other Talos cluster,
+exempt the namespace from the pod security rules yourself.
 
 ### Infrastructure
 
@@ -111,8 +111,6 @@ The infrastructure is structured into:
 │   ├── truecharts.yaml
 │   └── kustomization.yaml
 ├── controllers
-│   ├── capacitor.yaml
-│   ├── cert-manager.yaml
 │   ├── node-feature-discovery.yaml
 │   ├── openebs.yaml
 │   ├── prometheus-operator-crds.yaml
@@ -128,10 +126,8 @@ The infrastructure is structured into:
 Key infrastructure components include:
 
 - **OpenEBS**: Local hostpath volumes, used as the default StorageClass (Mayastor, LVM and ZFS are disabled)
-- **cert-manager**: TLS certificates
 - **Node Feature Discovery**: Labels nodes with their hardware features
 - **Prometheus Operator CRDs**: Only the Custom Resource Definitions, so charts can create ServiceMonitors
-- **capacitor**: Web UI for Flux
 - **TrueCharts**: Helm repository (OCI registry) for media server applications
 
 The infrastructure components are managed via Flux `HelmRelease` resources similar to applications.
@@ -359,5 +355,5 @@ a pull requests is merged into the main branch and synced on the cluster.
 
 This repository contains the following GitHub CI workflows:
 
-* the [test](./.github/workflows/test.yaml) workflow validates the Kubernetes manifests and Kustomize overlays with [kubeconform](https://github.com/yannh/kubeconform)
+* the [test](./.github/workflows/test.yaml) workflow validates the Kubernetes manifests and Kustomize overlays with [kubeconform](https://github.com/yannh/kubeconform), and renders every Helm release with its values
 * the [e2e](./.github/workflows/e2e.yaml) workflow starts a Kubernetes cluster in CI and tests the staging setup by running Flux in Kubernetes Kind
