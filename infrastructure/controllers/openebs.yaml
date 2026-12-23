@@ -21,7 +21,11 @@ spec:
         kind: HelmRepository
         name: openebs
       version: "*"
+  install:
+    crds: Create
   interval: 30m
+  upgrade:
+    crds: CreateReplace
   values:
     alloy:
       enabled: false
@@ -37,6 +41,10 @@ spec:
     localpv-provisioner:
       analytics:
         enabled: false
+      hostpathClass:
+        isDefaultClass: true
+      localpv:
+        enableLeaderElection: false
     loki:
       enabled: false
       minio:

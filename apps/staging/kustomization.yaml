@@ -6,5 +6,7 @@ patches:
 - path: podinfo-values.yaml
   target:
     kind: HelmRelease
+    name: podinfo
 resources:
+- ../base/flaresolverr
 - ../base/podinfo

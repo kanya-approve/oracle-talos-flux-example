@@ -1,8 +1,8 @@
 # Media Server Home Lab with Flux CD
 
-[![test](https://github.com/fluxcd/flux2-kustomize-helm-example/workflows/test/badge.svg)](https://github.com/fluxcd/flux2-kustomize-helm-example/actions)
-[![e2e](https://github.com/fluxcd/flux2-kustomize-helm-example/workflows/e2e/badge.svg)](https://github.com/fluxcd/flux2-kustomize-helm-example/actions)
-[![license](https://img.shields.io/github/license/fluxcd/flux2-kustomize-helm-example.svg)](https://github.com/fluxcd/flux2-kustomize-helm-example/blob/main/LICENSE)
+[![test](https://github.com/kanya-approve/oracle-talos-flux-example/actions/workflows/test.yaml/badge.svg)](https://github.com/kanya-approve/oracle-talos-flux-example/actions)
+[![e2e](https://github.com/kanya-approve/oracle-talos-flux-example/actions/workflows/e2e.yaml/badge.svg)](https://github.com/kanya-approve/oracle-talos-flux-example/actions)
+[![license](https://img.shields.io/github/license/kanya-approve/oracle-talos-flux-example.svg)](https://github.com/kanya-approve/oracle-talos-flux-example/blob/main/LICENSE)
 
 For this media server/home lab setup we manage two clusters: staging and talos-cluster.
 The goal is to leverage Flux and Kustomize to manage both clusters while minimizing duplicated declarations.
@@ -14,7 +14,7 @@ upgrades Helm releases to their latest chart version based on semver ranges.
 
 ## Prerequisites
 
-You will need a Kubernetes cluster version 1.28 or newer.
+You will need a Kubernetes cluster version 1.33 or newer.
 For a quick local test, you can use [Kubernetes kind](https://kind.sigs.k8s.io/docs/user/quick-start/).
 Any other Kubernetes setup will work as well though.
 
@@ -39,18 +39,18 @@ curl -s https://fluxcd.io/install.sh | sudo bash
 The Git repository contains the following top directories:
 
 - **apps** dir contains Helm releases with a custom configuration per cluster
-- **infrastructure** dir contains common infrastructure components such as OpenEBS (storage), Prometheus (monitoring), kubeseal (secrets), capacitor (GitOps runtime), and TrueCharts repository
+- **infrastructure** dir contains common infrastructure components such as OpenEBS (storage), cert-manager (certificates), capacitor (Flux UI), and the TrueCharts repository
 - **clusters** dir contains the Flux configuration per cluster
 
 ```
 ├── apps
-│   ├── base
-│   ├── talos-cluster
-│   └── staging
+│   ├── base
+│   ├── talos-cluster
+│   └── staging
 ├── infrastructure
-│   ├── configs
-│   ├── controllers
-│   └── tenants
+│   ├── configs
+│   ├── controllers
+│   └── tenants
 └── clusters
     ├── talos-cluster
     └── staging
@@ -60,27 +60,33 @@ The Git repository contains the following top directories:
 
 The apps configuration is structured into:
 
-- **apps/base/** dir contains namespaces and Helm release definitions for all applications
+- **apps/base/** dir contains the definitions for all applications
 - **apps/talos-cluster/** dir contains the talos-cluster Helm release values
 - **apps/staging/** dir contains the staging values
 
 ```
 ./apps/
 ├── base
-│   └── podinfo
-│       ├── kustomization.yaml
-│       ├── namespace.yaml
-│       ├── release.yaml
-│       └── repository.yaml
+│   └── podinfo
+│       ├── kustomization.yaml
+│       ├── release.yaml
+│       └── repository.yaml
 ├── talos-cluster
-│   ├── kustomization.yaml
-│   └── podinfo-patch.yaml
+│   ├── kustomization.yaml
+│   └── podinfo-values.yaml
 └── staging
     ├── kustomization.yaml
-    └── podinfo-patch.yaml
+    └── podinfo-values.yaml
 ```
 
 Additional media server applications (Plex, Radarr, Sonarr, etc.) are defined in `apps/base/`. The podinfo application is shown as an example.
+To deploy one, add its directory to `resources` in your cluster's `apps/<cluster>/kustomization.yaml`.
+
+Before you deploy these, change or create the following:
+
+- **All TrueCharts apps** keep their data in `emptyDir` volumes unless the chart sets otherwise. Patch `persistence` to use a PVC, or the data is lost when the pod is replaced.
+- **paperless-ngx**: change the example admin login.
+- **home-assistant**, **immich** and **paperless-ngx**: deploy `cloudnative-pg` too, since their charts create a PostgreSQL cluster.
 
 In **apps/base/podinfo/** dir we have a Flux `HelmRelease` with common values for both clusters:
 
@@ -89,7 +95,7 @@ apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
   name: podinfo
-  namespace: podinfo
+  namespace: apps
 spec:
   releaseName: podinfo
   chart:
@@ -98,11 +104,10 @@ spec:
       sourceRef:
         kind: HelmRepository
         name: podinfo
-        namespace: flux-system
   interval: 50m
   values:
     ingress:
-      enabled: true
+      enabled: false
       className: nginx
 ```
 
@@ -118,7 +123,7 @@ spec:
     spec:
       version: ">=1.0.0-alpha"
   test:
-    enable: true
+    enable: false
   values:
     ingress:
       hosts:
@@ -135,7 +140,7 @@ apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
   name: podinfo
-  namespace: podinfo
+  namespace: apps
 spec:
   chart:
     spec:
@@ -164,7 +169,8 @@ The infrastructure is structured into:
 │   └── kustomization.yaml
 ├── controllers
 │   ├── capacitor.yaml
-│   ├── kubeseal.yaml
+│   ├── cert-manager.yaml
+│   ├── node-feature-discovery.yaml
 │   ├── openebs.yaml
 │   ├── prometheus-operator-crds.yaml
 │   └── kustomization.yaml
@@ -178,13 +184,28 @@ The infrastructure is structured into:
 
 Key infrastructure components include:
 
-- **OpenEBS**: Container-native storage with Mayastor for persistent volumes
-- **Prometheus Operator**: Monitoring and alerting stack with Custom Resource Definitions
-- **kubeseal**: Sealed Secrets for encrypted secret management
-- **capacitor**: GitOps capacitor for managing manifests
+- **OpenEBS**: Local hostpath volumes, used as the default StorageClass (Mayastor, LVM and ZFS are disabled)
+- **cert-manager**: TLS certificates
+- **Node Feature Discovery**: Labels nodes with their hardware features
+- **Prometheus Operator CRDs**: Only the Custom Resource Definitions, so charts can create ServiceMonitors
+- **capacitor**: Web UI for Flux
 - **TrueCharts**: Helm repository (OCI registry) for media server applications
 
 The infrastructure components are managed via Flux `HelmRelease` resources similar to applications.
+
+### Secrets
+
+This repository doesn't install a secrets manager. Never commit a plain Secret. Pick one of these:
+
+- **Manual**: create Secrets with `kubectl`. This is the simplest option, but you must recreate them if you rebuild the cluster.
+- **[SOPS](https://fluxcd.io/flux/guides/mozilla-sops/)**: commit encrypted Secrets. Flux decrypts them itself, so there is nothing extra to install. You only keep one key safe.
+- **[External Secrets Operator](https://external-secrets.io/)**: sync Secrets from a service such as 1Password, Vault or OCI Vault. Add it to `infrastructure/controllers/`.
+
+For example, to create a Secret manually:
+
+```sh
+kubectl -n apps create secret generic my-app --from-literal=PASSWORD='<password>'
+```
 
 ## Bootstrap staging and talos-cluster
 
@@ -193,8 +214,8 @@ The clusters dir contains the Flux configuration:
 ```
 ./clusters/
 ├── talos-cluster
-│   ├── apps.yaml
-│   └── infrastructure.yaml
+│   ├── apps.yaml
+│   └── infrastructure.yaml
 └── staging
     ├── apps.yaml
     └── infrastructure.yaml
@@ -246,6 +267,7 @@ flux bootstrap github \
     --repository=${GITHUB_REPO} \
     --branch=main \
     --personal \
+    --network-policy=false \
     --path=clusters/staging
 ```
 
@@ -259,7 +281,6 @@ $ watch flux get helmreleases --all-namespaces
 
 NAMESPACE       NAME                       REVISION   SUSPENDED   READY   MESSAGE
 storage         openebs                    v4.0.0     False       True    Release reconciliation succeeded
-flux-system     sealed-secrets             v2.0.0     False       True    Release reconciliation succeeded
 monitoring      prometheus-operator-crds   v0.0.0     False       True    Release reconciliation succeeded
 podinfo         podinfo                    6.3.0      False       True    Release reconciliation succeeded
 ```
@@ -275,6 +296,7 @@ flux bootstrap github \
     --repository=${GITHUB_REPO} \
     --branch=main \
     --personal \
+    --network-policy=false \
     --path=clusters/talos-cluster
 ```
 
@@ -330,6 +352,7 @@ flux bootstrap github \
     --repository=${GITHUB_REPO} \
     --branch=main \
     --personal \
+    --network-policy=false \
     --path=clusters/dev
 ```
 
@@ -347,6 +370,7 @@ flux bootstrap github \
     --repository=${GITHUB_REPO} \
     --branch=main \
     --personal \
+    --network-policy=false \
     --path=clusters/talos-cluster-clone
 ```
 

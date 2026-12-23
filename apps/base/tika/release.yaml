@@ -15,5 +15,4 @@ spec:
   interval: 50m
   values:
     image:
-      pullPolicy: Always
-      tag: latest-full
+      repository: mirror.gcr.io/apache/tika

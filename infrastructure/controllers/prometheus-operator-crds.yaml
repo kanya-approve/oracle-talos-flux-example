@@ -21,4 +21,8 @@ spec:
       sourceRef:
         kind: HelmRepository
         name: prometheus-community
+  install:
+    crds: Create
   interval: 50m
+  upgrade:
+    crds: CreateReplace

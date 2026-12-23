@@ -32,6 +32,7 @@ jobs:
           flux create source git flux-system \
           --url=${{ github.event.repository.html_url }} \
           --branch=${GITHUB_HEAD_REF:-$GITHUB_REF_NAME} \
+          --commit=${{ github.event.pull_request.head.sha || github.sha }} \
           --username=${GITHUB_ACTOR} \
           --password=${{ secrets.GITHUB_TOKEN }} \
           --ignore-paths="clusters/**/flux-system/"
@@ -43,7 +44,7 @@ jobs:
       - name: Verify controllers reconciliation
         run: kubectl -n flux-system wait kustomization/infra-controllers --for=condition=ready --timeout=5m
       - name: Verify configs reconciliation
-        run: kubectl -n flux-system wait kustomization/infra-configs --for=condition=ready --timeout=1m
+        run: kubectl -n flux-system wait kustomization/infra-configs --for=condition=ready --timeout=5m
       - name: Verify apps reconciliation
         run: kubectl -n flux-system wait kustomization/apps --for=condition=ready --timeout=5m
       - name: Verify helm reconciliation

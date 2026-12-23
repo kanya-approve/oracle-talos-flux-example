@@ -21,6 +21,9 @@ spec:
       sourceRef:
         kind: HelmRepository
         name: cert-manager
+  dependsOn:
+  - name: prometheus-operator-crds
+    namespace: monitoring
   interval: 50m
   values:
     crds:

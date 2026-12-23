@@ -23,7 +23,7 @@ jobs:
         id: update
         run: |
           for cluster in ./clusters/*; do
-            flux install --export > "${cluster}/flux-system/gotk-components.yaml"
+            flux install --components=helm-controller,kustomize-controller,notification-controller,source-controller --export --network-policy=false > "${cluster}/flux-system/gotk-components.yaml"
           done
           VERSION="$(flux -v)"
           echo "flux_version=$VERSION" >> $GITHUB_OUTPUT          

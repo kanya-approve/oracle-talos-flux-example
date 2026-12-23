@@ -4,7 +4,6 @@ kind: Kustomization
 resources:
   - capacitor.yaml
   - cert-manager.yaml
-  - kubeseal.yaml
   - node-feature-discovery.yaml
   - openebs.yaml
   - prometheus-operator-crds.yaml

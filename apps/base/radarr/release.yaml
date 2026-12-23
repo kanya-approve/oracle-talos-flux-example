@@ -27,6 +27,19 @@ spec:
       config:
         size: 50Mi
         type: emptyDir
+      logs:
+        enabled: true
+        mountPath: /config/logs
+        type: emptyDir
+      mediacover:
+        enabled: true
+        mountPath: /config/MediaCover
+        type: emptyDir
+    podOptions:
+      defaultAffinity: false
+      nodeSelector:
+        # The charts default to amd64; empty lets pods run on arm64 nodes too.
+        kubernetes.io/arch: ""
     portal:
       open:
         enabled: false
@@ -44,3 +57,10 @@ spec:
                 RADARR__LOG__ANALYTICSENABLED: "False"
                 RADARR__LOG__DBENABLED: "False"
                 RADARR__LOG__LEVEL: info
+              resources:
+                limits:
+                  cpu: 1000m
+                  memory: 2Gi
+                requests:
+                  cpu: 50m
+                  memory: 256Mi
