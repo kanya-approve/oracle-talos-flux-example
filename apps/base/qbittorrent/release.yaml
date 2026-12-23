@@ -16,7 +16,6 @@ spec:
   postRenderers:
     - kustomize:
         patches:
-          # TrueCharts pins pods to amd64; remove that so they can run on arm64 nodes.
           - target:
               group: apps
               version: v1

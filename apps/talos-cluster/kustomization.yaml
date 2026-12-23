@@ -15,7 +15,6 @@ resources:
 - ../base/flaresolverr
 - ../base/plex
 - ../base/prowlarr
-# Needs your VPN settings first; see the README.
 # - ../base/qbittorrent
 - ../base/radarr
 - ../base/seerr
