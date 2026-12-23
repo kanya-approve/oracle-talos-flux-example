@@ -61,98 +61,56 @@ The Git repository contains the following top directories:
 The apps configuration is structured into:
 
 - **apps/base/** dir contains the definitions for all applications
-- **apps/talos-cluster/** dir contains the talos-cluster Helm release values
-- **apps/staging/** dir contains the staging values
+- **apps/talos-cluster/** dir selects the apps for talos-cluster
+- **apps/staging/** dir selects the apps for staging
 
 ```
 ./apps/
 ├── base
-│   └── podinfo
-│       ├── kustomization.yaml
-│       ├── release.yaml
-│       └── repository.yaml
+│   ├── flaresolverr
+│   ├── plex
+│   ├── prowlarr
+│   ├── qbittorrent
+│   ├── radarr
+│   ├── seerr
+│   └── sonarr
 ├── talos-cluster
-│   ├── kustomization.yaml
-│   └── podinfo-values.yaml
+│   └── kustomization.yaml
 └── staging
-    ├── kustomization.yaml
-    └── podinfo-values.yaml
+    └── kustomization.yaml
 ```
 
-Additional media server applications (Plex, Radarr, Sonarr, etc.) are defined in `apps/base/`. The podinfo application is shown as an example.
-To deploy one, add its directory to `resources` in your cluster's `apps/<cluster>/kustomization.yaml`.
+To start with, talos-cluster only runs flaresolverr. Staging runs flaresolverr and prowlarr, which CI uses as a test.
 
-Before you deploy these, change or create the following:
-
-- **All TrueCharts apps** keep their data in `emptyDir` volumes unless the chart sets otherwise. Patch `persistence` to use a PVC, or the data is lost when the pod is replaced.
-- **paperless-ngx**: change the example admin login.
-- **home-assistant**, **immich** and **paperless-ngx**: deploy `cloudnative-pg` too, since their charts create a PostgreSQL cluster.
-
-In **apps/base/podinfo/** dir we have a Flux `HelmRelease` with common values for both clusters:
+To deploy another app, add it to `resources` in **apps/talos-cluster/kustomization.yaml**. Use a patch for settings that
+are specific to the cluster. For example, this deploys prowlarr and keeps its config on a persistent volume:
 
 ```yaml
-apiVersion: helm.toolkit.fluxcd.io/v2
-kind: HelmRelease
-metadata:
-  name: podinfo
-  namespace: apps
-spec:
-  releaseName: podinfo
-  chart:
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: apps
+patches:
+- patch: |
+    apiVersion: helm.toolkit.fluxcd.io/v2
+    kind: HelmRelease
+    metadata:
+      name: prowlarr
+      namespace: apps
     spec:
-      chart: podinfo
-      sourceRef:
-        kind: HelmRepository
-        name: podinfo
-  interval: 50m
-  values:
-    ingress:
-      enabled: false
-      className: nginx
+      values:
+        persistence:
+          config:
+            size: 1Gi
+            type: pvc
+resources:
+- ../base/flaresolverr
+- ../base/prowlarr
 ```
 
-In **apps/staging/** dir we have a Kustomize patch with the staging specific values:
+Before you deploy the apps, note the following:
 
-```yaml
-apiVersion: helm.toolkit.fluxcd.io/v2
-kind: HelmRelease
-metadata:
-  name: podinfo
-spec:
-  chart:
-    spec:
-      version: ">=1.0.0-alpha"
-  test:
-    enable: false
-  values:
-    ingress:
-      hosts:
-        - host: podinfo.staging
-```
-
-Note that with ` version: ">=1.0.0-alpha"` we configure Flux to automatically upgrade
-the `HelmRelease` to the latest chart version including alpha, beta and pre-releases.
-
-In **apps/talos-cluster/** dir we have a Kustomize patch with the talos-cluster specific values:
-
-```yaml
-apiVersion: helm.toolkit.fluxcd.io/v2
-kind: HelmRelease
-metadata:
-  name: podinfo
-  namespace: apps
-spec:
-  chart:
-    spec:
-      version: ">=1.0.0"
-  values:
-    ingress:
-      hosts:
-        - host: podinfo.talos-cluster
-```
-
-Note that with ` version: ">=1.0.0"` we configure Flux to automatically upgrade
-the `HelmRelease` to the latest stable chart version (alpha, beta and pre-releases will be ignored).
+- The apps keep their config in `emptyDir` volumes, so it is lost when the pod is replaced. Patch `persistence` as shown above to keep it.
+- **qbittorrent** runs behind a [gluetun](https://github.com/qdm12/gluetun) VPN container. Set your VPN provider and credentials under `addons.gluetun.container.env`.
 
 ### Infrastructure
 
@@ -282,7 +240,8 @@ $ watch flux get helmreleases --all-namespaces
 NAMESPACE       NAME                       REVISION   SUSPENDED   READY   MESSAGE
 storage         openebs                    v4.0.0     False       True    Release reconciliation succeeded
 monitoring      prometheus-operator-crds   v0.0.0     False       True    Release reconciliation succeeded
-podinfo         podinfo                    6.3.0      False       True    Release reconciliation succeeded
+apps            flaresolverr               v1.0.0     False       True    Release reconciliation succeeded
+apps            prowlarr                   v1.0.0     False       True    Release reconciliation succeeded
 ```
 
 Check that all Helm releases are ready before proceeding.

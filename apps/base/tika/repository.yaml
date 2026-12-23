@@ -1,9 +1,0 @@
----
-apiVersion: source.toolkit.fluxcd.io/v1
-kind: HelmRepository
-metadata:
-  name: tika
-  namespace: apps
-spec:
-  interval: 24h
-  url: https://apache.jfrog.io/artifactory/tika
