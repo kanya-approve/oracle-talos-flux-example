@@ -1,0 +1,15 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: any
+spec:
+  values:
+    persistence:
+      media:
+        enabled: true
+        existingClaim: media
+        mountPath: /shared
+        type: pvc
+      shared:
+        enabled: false

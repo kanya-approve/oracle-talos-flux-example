@@ -30,7 +30,7 @@ jobs:
       - name: Setup cluster reconciliation
         run: |
           flux create source git flux-system \
-          --url=${{ github.event.repository.html_url }} \
+          --url=${{ github.event.pull_request.head.repo.html_url || github.event.repository.html_url }} \
           --branch=${GITHUB_HEAD_REF:-$GITHUB_REF_NAME} \
           --commit=${{ github.event.pull_request.head.sha || github.sha }} \
           --username=${GITHUB_ACTOR} \

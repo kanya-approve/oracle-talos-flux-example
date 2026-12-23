@@ -49,27 +49,3 @@ spec:
       enabled: false
       minio:
         enabled: false
-    mayastor:
-      csi:
-        node:
-          initContainers:
-            enabled: false
-      io_engine:
-        cpuCount: "1"
-        resources:
-          limits:
-            cpu: "1"
-            memory: 1Gi
-            hugepages2Mi: 1Gi
-          requests:
-            cpu: "1"
-            memory: 1Gi
-            hugepages2Mi: 1Gi
-      storageClass:
-        nameSuffix: triple-replicas
-        parameters:
-          fsType: ext4
-          protocol: nvmf
-          repl: 3
-          thick: "true"
-          thin: "false"

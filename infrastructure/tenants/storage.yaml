@@ -2,4 +2,7 @@
 apiVersion: v1
 kind: Namespace
 metadata:
+  labels:
+    # Talos blocks the privileged pods OpenEBS uses to create volumes without this.
+    pod-security.kubernetes.io/enforce: privileged
   name: storage

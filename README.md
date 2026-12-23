@@ -75,42 +75,27 @@ The apps configuration is structured into:
 │   ├── seerr
 │   └── sonarr
 ├── talos-cluster
-│   └── kustomization.yaml
+│   ├── config-values.yaml
+│   ├── kustomization.yaml
+│   ├── media-pvc.yaml
+│   └── media-values.yaml
 └── staging
     └── kustomization.yaml
 ```
 
-To start with, talos-cluster only runs flaresolverr. Staging runs flaresolverr and prowlarr, which CI uses as a test.
+**apps/base/** keeps app config in `emptyDir` volumes, so it is lost when a pod is replaced. This is fine for staging,
+which runs flaresolverr and prowlarr as a CI test.
 
-To deploy another app, add it to `resources` in **apps/talos-cluster/kustomization.yaml**. Use a patch for settings that
-are specific to the cluster. For example, this deploys prowlarr and keeps its config on a persistent volume:
+**apps/talos-cluster/** runs every app except qbittorrent, and stores data on `openebs-hostpath` volumes:
 
-```yaml
-apiVersion: kustomize.config.k8s.io/v1beta1
-kind: Kustomization
-namespace: apps
-patches:
-- patch: |
-    apiVersion: helm.toolkit.fluxcd.io/v2
-    kind: HelmRelease
-    metadata:
-      name: prowlarr
-      namespace: apps
-    spec:
-      values:
-        persistence:
-          config:
-            size: 1Gi
-            type: pvc
-resources:
-- ../base/flaresolverr
-- ../base/prowlarr
-```
+- **config-values.yaml** gives each app its own config volume.
+- **media-pvc.yaml** and **media-values.yaml** share one `media` volume between plex, qbittorrent, radarr and sonarr, mounted at `/shared`.
+  The volume is a directory on one node, so these apps all run on that node.
 
-Before you deploy the apps, note the following:
-
-- The apps keep their config in `emptyDir` volumes, so it is lost when the pod is replaced. Patch `persistence` as shown above to keep it.
-- **qbittorrent** runs behind a [gluetun](https://github.com/qdm12/gluetun) VPN container. Set your VPN provider and credentials under `addons.gluetun.container.env`.
+To deploy **qbittorrent**, set your VPN provider and credentials under `addons.gluetun.container.env`
+(see [gluetun](https://github.com/qdm12/gluetun)), then uncomment it in **apps/talos-cluster/kustomization.yaml**.
+Its VPN container needs `NET_ADMIN`, which Talos blocks by default, so also add the label
+`pod-security.kubernetes.io/enforce: privileged` to the namespace in **infrastructure/tenants/apps.yaml**.
 
 ### Infrastructure
 

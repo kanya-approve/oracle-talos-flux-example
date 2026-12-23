@@ -1,0 +1,12 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: any
+spec:
+  values:
+    persistence:
+      config:
+        size: 10Gi
+        storageClass: openebs-hostpath
+        type: pvc
